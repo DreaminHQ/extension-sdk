@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "dreamin.example.swag-size-wall",
+  "name": "Swag size picker",
+  "version": "1.0.0",
+  "description": "Example: attendees pick a t-shirt size, organizers see the running count per size. Attendee and organizer slots, KV backed.",
+  "author": { "name": "DreaminHQ examples", "url": "https://github.com/dreaminhq/dreaminevent" },
+  "visibility": "private",
+  "category": "Logistics",
+  "entryUrl": "https://example-swag.pages.dev/index.html",
+  "slots": [
+    { "target": "attendee.more", "label": "Swag size", "icon": "shirt" },
+    { "target": "portal.overview.card", "label": "Swag sizes", "icon": "shirt" }
+  ],
+  "scopes": ["event:read", "attendee:self:read", "kv:read", "kv:write"],
+  "webhooks": [],
+  "settingsSchema": [
+    { "key": "sizesCsv", "label": "Sizes (comma separated)", "type": "text", "required": false, "placeholder": "S, M, L, XL" }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "dreamin.example.carpool-board",
+  "name": "Carpool & Ride Share",
+  "version": "1.0.0",
+  "description": "Example: attendees post rides to the venue and request seats. Attendee slot plus an organizer board, data in the scoped KV store, no backend.",
+  "author": { "name": "DreaminHQ examples", "url": "https://github.com/dreaminhq/dreaminevent" },
+  "visibility": "private",
+  "category": "Networking",
+  "entryUrl": "https://example-carpool.pages.dev/index.html",
+  "slots": [
+    { "target": "attendee.more", "label": "Carpool", "icon": "car" },
+    { "target": "portal.sidebar", "label": "Carpool board", "icon": "car" }
+  ],
+  "scopes": ["event:read", "attendee:self:read", "kv:read", "kv:write"],
+  "webhooks": [],
+  "settingsSchema": [
+    { "key": "venueCity", "label": "Venue city", "type": "text", "required": true, "placeholder": "Example city" }
+  ]
+}

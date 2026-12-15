@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Carpool &amp; Ride Share (example extension)</title>
+<!--
+  Reference extension (GD-34): carpool-board.
+  One static file, no backend. Rides live in the extension KV store
+  (dhq.kv), one key per ride: "ride:<personId>". Open with
+  ?dreamin_mock=1 outside the portal, or install the manifest in the
+  portal and the host SDK bridge takes over.
+-->
+<style>
+  :root { color-scheme: light; }
+  body { font-family: system-ui, sans-serif; background: var(--dhq-paper, #F4F7FB); color: var(--dhq-ink, #0B1F33); margin: 0; padding: 1rem; }
+  h1 { font-size: 1.1rem; margin: 0 0 .25rem; }
+  p.hint { color: #5A7186; font-size: .875rem; margin: 0 0 1rem; }
+  form { display: grid; gap: .5rem; margin-bottom: 1rem; }
+  label { font-size: .875rem; font-weight: 600; }
+  input, select { font: inherit; padding: .5rem; border: 1px solid #C7D2DE; border-radius: 8px; background: #fff; }
+  button { font: inherit; font-weight: 600; padding: .55rem 1rem; border-radius: 8px; border: 0; background: var(--dhq-accent, #005FB5); color: #fff; cursor: pointer; }
+  ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
+  li { background: #fff; border: 1px solid #DCE5EE; border-radius: 10px; padding: .75rem; }
+  .meta { color: #5A7186; font-size: .8rem; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<h1>Carpool &amp; Ride Share</h1>
+<p class="hint" id="venue-hint">Example venue city</p>
+
+<p class="hint" id="status" role="status">Loading rides…</p>
+
+<form id="ride-form" hidden>
+  <label for="from">I can drive from</label>
+  <input id="from" required placeholder="Neighborhood or station">
+  <label for="seats">Seats free</label>
+  <select id="seats">
+    <option>1</option><option>2</option><option>3</option><option>4</option>
+  </select>
+  <label for="note">Message for riders</label>
+  <input id="note" placeholder="Example note">
+  <button type="submit">Offer a ride</button>
+</form>
+
+<ul id="rides"></ul>
+<p class="hint" id="empty" hidden>No rides yet. Example rides appear here once someone offers one.</p>
+
+<script src="../../dist/dreamin-extension-sdk.js"></script>
+<script>
+(async () => {
+  const status = document.getElementById("status");
+  const list = document.getElementById("rides");
+  const empty = document.getElementById("empty");
+  const form = document.getElementById("ride-form");
+
+  let dhq;
+  try {
+    dhq = await window.DreaminExtensionSDK.initDreaminExtension();
+  } catch (error) {
+    status.textContent = "Could not connect to DreaminHQ: " + error.message;
+    return;
+  }
+
+  const settings = dhq.context.settings || {};
+  document.getElementById("venue-hint").textContent =
+    "Rides to " + (settings.venueCity || "the venue");
+
+  async function render() {
+    status.textContent = "Loading rides…";
+    let entries = [];
+    try {
+      entries = await dhq.kv.list("ride:");
+    } catch (error) {
+      status.textContent = "Could not load rides: " + error.message;
+      return;
+    }
+    list.replaceChildren();
+    for (const entry of entries) {
+      const ride = entry.value || {};
+      const item = document.createElement("li");
+      const title = document.createElement("strong");
+      title.textContent = ride.from || "Example ride";
+      const meta = document.createElement("div");
+      meta.className = "meta";
+      meta.textContent = (ride.seats || "?") + " seat(s) free" + (ride.note ? " · " + ride.note : "");
+      item.append(title, meta);
+      list.append(item);
+    }
+    empty.hidden = entries.length > 0;
+    status.textContent = entries.length + " ride(s) offered";
+    dhq.ui.resize();
+  }
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    let me = null;
+    try { me = await dhq.api.getMe(); } catch { me = null; }
+    const personId = me && me.personId ? me.personId : "example-attendee";
+    await dhq.kv.set("ride:" + personId, {
+      from: document.getElementById("from").value.trim(),
+      seats: Number(document.getElementById("seats").value),
+      note: document.getElementById("note").value.trim(),
+    });
+    dhq.ui.toast("Ride offered");
+    await render();
+  });
+
+  form.hidden = false;
+  await render();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "dreamin.example.salesforce-custom-widget",
+  "name": "Salesforce registration widget",
+  "version": "1.0.0",
+  "description": "Example: site visitors see event facts and can check their registration is confirmed while the organizer backend receives signed registration webhooks. Backend webhook plus scoped API reads.",
+  "author": { "name": "DreaminHQ examples", "url": "https://github.com/dreaminhq/dreaminevent" },
+  "visibility": "private",
+  "category": "Integrations",
+  "entryUrl": "https://example-sf-widget.pages.dev/index.html",
+  "slots": [
+    { "target": "site.section", "label": "Registration check", "icon": "badge-check" },
+    { "target": "portal.sidebar", "label": "Salesforce sync", "icon": "cloud" }
+  ],
+  "scopes": ["event:read", "schedule:read"],
+  "webhooks": ["registration.confirmed"],
+  "settingsSchema": [
+    { "key": "salesforceOrgLabel", "label": "Salesforce org label", "type": "text", "required": false, "placeholder": "Example org" }
+  ]
+}

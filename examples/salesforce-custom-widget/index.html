@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Registration check (example extension)</title>
+<!--
+  Reference extension (GD-34): salesforce-custom-widget.
+  Shows the scoped-API half of an integration extension: event facts
+  and the schedule through dhq.api (no KV, no attendee identity). The
+  backend half is backend/README.md in this folder: a small receiver
+  for HMAC-signed webhooks (registration.confirmed). Preview
+  standalone with ?dreamin_mock=1.
+-->
+<style>
+  :root { color-scheme: light; }
+  body { font-family: system-ui, sans-serif; background: var(--dhq-paper, #F4F7FB); color: var(--dhq-ink, #0B1F33); margin: 0; padding: 1rem; }
+  h1 { font-size: 1.1rem; margin: 0 0 .25rem; }
+  p.hint { color: #5A7186; font-size: .875rem; margin: 0 0 1rem; }
+  dl { display: grid; grid-template-columns: auto 1fr; gap: .35rem 1rem; background: #fff; border: 1px solid #DCE5EE; border-radius: 10px; padding: .75rem; margin: 0 0 1rem; }
+  dt { font-weight: 600; } dd { margin: 0; }
+  ul { margin: 0; padding-left: 1.25rem; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<h1>Registration check</h1>
+<p class="hint" id="org-hint">Example Salesforce org</p>
+<p class="hint" id="status" role="status">Loading event…</p>
+
+<dl id="facts" hidden>
+  <dt>Event</dt><dd id="event-name">—</dd>
+  <dt>City</dt><dd id="event-city">—</dd>
+  <dt>Starts</dt><dd id="event-starts">—</dd>
+</dl>
+
+<h2 style="font-size:1rem">First sessions (example)</h2>
+<ul id="sessions"></ul>
+
+<script src="../../dist/dreamin-extension-sdk.js"></script>
+<script>
+(async () => {
+  const status = document.getElementById("status");
+
+  let dhq;
+  try {
+    dhq = await window.DreaminExtensionSDK.initDreaminExtension();
+  } catch (error) {
+    status.textContent = "Could not connect to DreaminHQ: " + error.message;
+    return;
+  }
+
+  const settings = dhq.context.settings || {};
+  document.getElementById("org-hint").textContent =
+    "Synced to " + (settings.salesforceOrgLabel || "Example Salesforce org");
+
+  try {
+    const event = await dhq.api.getEvent();
+    document.getElementById("event-name").textContent = event.name || "Example event";
+    document.getElementById("event-city").textContent = event.city || "Example city";
+    document.getElementById("event-starts").textContent = event.startsAt || "—";
+    document.getElementById("facts").hidden = false;
+  } catch (error) {
+    status.textContent = "Could not load the event: " + error.message;
+    return;
+  }
+
+  try {
+    const schedule = await dhq.api.getSchedule();
+    const list = document.getElementById("sessions");
+    for (const item of schedule.slice(0, 5)) {
+      const li = document.createElement("li");
+      li.textContent = item.title || "Example session";
+      list.append(li);
+    }
+  } catch {
+    // Schedule is optional context; the event facts above are the point.
+  }
+
+  status.textContent = "Confirmed registrations sync to your backend by signed webhook. See backend/README.md in this example.";
+  dhq.ui.resize();
+})();
+</script>
+</body>
+</html>

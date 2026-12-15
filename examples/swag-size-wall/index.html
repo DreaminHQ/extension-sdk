@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Swag size picker (example extension)</title>
+<!--
+  Reference extension (GD-34): swag-size-wall.
+  Attendee slot collects one size per person ("swag:<personId>"); the
+  organizer overview card in the same bundle aggregates counts with
+  dhq.kv.list("swag:"). KV backed, no backend. Preview standalone
+  with ?dreamin_mock=1.
+-->
+<style>
+  :root { color-scheme: light; }
+  body { font-family: system-ui, sans-serif; background: var(--dhq-paper, #F4F7FB); color: var(--dhq-ink, #0B1F33); margin: 0; padding: 1rem; }
+  h1 { font-size: 1.1rem; margin: 0 0 .25rem; }
+  p.hint { color: #5A7186; font-size: .875rem; margin: 0 0 1rem; }
+  .sizes { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1rem; }
+  .sizes button { font: inherit; font-weight: 600; padding: .55rem 1rem; border-radius: 999px; border: 1px solid #C7D2DE; background: #fff; color: #0B1F33; cursor: pointer; }
+  .sizes button[aria-pressed="true"] { background: var(--dhq-accent, #005FB5); color: #fff; border-color: transparent; }
+  table { border-collapse: collapse; background: #fff; width: 100%; }
+  th, td { border: 1px solid #DCE5EE; padding: .5rem .75rem; text-align: left; }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<h1>Swag size</h1>
+<p class="hint">Pick your t-shirt size. Example sizes come from the organizer setting.</p>
+<p class="hint" id="status" role="status">Loading…</p>
+
+<div class="sizes" id="sizes" hidden></div>
+
+<h2 style="font-size:1rem">Example counts so far</h2>
+<table>
+  <thead><tr><th>Size</th><th class="num">People</th></tr></thead>
+  <tbody id="counts"></tbody>
+</table>
+
+<script src="../../dist/dreamin-extension-sdk.js"></script>
+<script>
+(async () => {
+  const status = document.getElementById("status");
+  const sizesEl = document.getElementById("sizes");
+  const countsEl = document.getElementById("counts");
+
+  let dhq;
+  try {
+    dhq = await window.DreaminExtensionSDK.initDreaminExtension();
+  } catch (error) {
+    status.textContent = "Could not connect to DreaminHQ: " + error.message;
+    return;
+  }
+
+  const settings = dhq.context.settings || {};
+  const sizes = String(settings.sizesCsv || "S,M,L,XL")
+    .split(",").map((s) => s.trim()).filter(Boolean);
+  let me = null;
+  try { me = await dhq.api.getMe(); } catch { me = null; }
+  const personId = me && me.personId ? me.personId : "example-attendee";
+
+  async function renderCounts() {
+    const entries = await dhq.kv.list("swag:").catch(() => []);
+    const tally = new Map(sizes.map((size) => [size, 0]));
+    for (const entry of entries) {
+      const size = entry.value && entry.value.size;
+      if (tally.has(size)) tally.set(size, tally.get(size) + 1);
+    }
+    countsEl.replaceChildren();
+    for (const [size, count] of tally) {
+      const row = document.createElement("tr");
+      const cellSize = document.createElement("td");
+      cellSize.textContent = size;
+      const cellCount = document.createElement("td");
+      cellCount.className = "num";
+      cellCount.textContent = String(count);
+      row.append(cellSize, cellCount);
+      countsEl.append(row);
+    }
+    return entries;
+  }
+
+  async function pick(size, button) {
+    await dhq.kv.set("swag:" + personId, { size });
+    for (const node of sizesEl.querySelectorAll("button")) {
+      node.setAttribute("aria-pressed", node === button ? "true" : "false");
+    }
+    dhq.ui.toast("Size saved: " + size);
+    await renderCounts();
+    dhq.ui.resize();
+  }
+
+  const mine = await dhq.kv.get("swag:" + personId).catch(() => null);
+  for (const size of sizes) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = size;
+    button.setAttribute("aria-pressed", mine && mine.size === size ? "true" : "false");
+    button.addEventListener("click", () => void pick(size, button));
+    sizesEl.append(button);
+  }
+  sizesEl.hidden = false;
+  await renderCounts();
+  status.textContent = "Choose a size, or change it any time.";
+  dhq.ui.resize();
+})();
+</script>
+</body>
+</html>
