@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "id": "dreaminhq.room-readiness",
+  "name": "Room readiness",
+  "version": "1.0.0",
+  "description": "Track AV, signage and room setup checks for each session room before doors open.",
+  "author": { "name": "DreaminHQ", "url": "https://github.com/mhamzas/DreaminEvent" },
+  "visibility": "public",
+  "category": "Logistics",
+  "entryUrl": "https://www.dreaminhq.com/extensions/room-readiness/",
+  "repoUrl": "https://github.com/mhamzas/DreaminEvent/tree/main/packages/extension-sdk/examples/room-readiness",
+  "slots": [
+    { "target": "portal.sidebar", "label": "Room readiness", "icon": "spark", "path": "organizer.html" },
+    { "target": "portal.overview.card", "label": "Room readiness", "icon": "spark", "path": "card.html" }
+  ],
+  "scopes": ["kv:read", "kv:write"],
+  "webhooks": [],
+  "settingsSchema": [
+    {
+      "key": "rooms",
+      "label": "Rooms (one per line or comma separated)",
+      "type": "textarea",
+      "required": true,
+      "placeholder": "Main hall\nBreakout room A\nBreakout room B"
+    },
+    {
+      "key": "checklist",
+      "label": "Readiness checks (one per line)",
+      "type": "textarea",
+      "required": false,
+      "placeholder": "Microphone and audio\nProjector or display\nCaptions or recording link\nSignage and room name\nWater for speakers"
+    }
+  ]
+}

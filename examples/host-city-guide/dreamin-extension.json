@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "id": "dreaminhq.host-city-guide",
+  "name": "Host city guide",
+  "version": "1.0.0",
+  "description": "Curate local coffee, food, transit and accessibility notes for attendees in the event app.",
+  "author": { "name": "DreaminHQ", "url": "https://github.com/mhamzas/DreaminEvent" },
+  "visibility": "public",
+  "category": "Networking",
+  "entryUrl": "https://www.dreaminhq.com/extensions/host-city-guide/",
+  "repoUrl": "https://github.com/mhamzas/DreaminEvent/tree/main/packages/extension-sdk/examples/host-city-guide",
+  "slots": [
+    { "target": "portal.sidebar", "label": "Host city guide", "icon": "globe", "path": "organizer.html" },
+    { "target": "attendee.more", "label": "City guide", "icon": "globe", "path": "guide.html" }
+  ],
+  "scopes": ["kv:read", "kv:write"],
+  "webhooks": [],
+  "settingsSchema": [
+    {
+      "key": "guideTitle",
+      "label": "Guide title",
+      "type": "text",
+      "required": false,
+      "placeholder": "Host city guide"
+    },
+    {
+      "key": "intro",
+      "label": "Short introduction",
+      "type": "textarea",
+      "required": false,
+      "placeholder": "Places the local team recommends near the venue."
+    }
+  ]
+}

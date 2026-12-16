@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Room readiness</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="stack">
+  <div class="header">
+    <div>
+      <h1 id="title">Room readiness</h1>
+      <p class="hint">Checks for AV, room setup and signage. Tick items as each room is confirmed; notes save when you leave the field.</p>
+    </div>
+    <button type="button" class="btn" id="refresh">Refresh</button>
+  </div>
+
+  <p class="hint" id="example-note" hidden></p>
+  <p class="status" id="status" role="status">Loading rooms…</p>
+  <div class="alert" id="error" role="alert" hidden></div>
+
+  <div id="content" class="stack" hidden>
+    <div class="card">
+      <div class="row">
+        <div>
+          <p class="big" id="summary">Checking rooms</p>
+          <p class="note">All checks are stored in this event's extension key-value store.</p>
+        </div>
+        <span class="chip chip-muted" id="summary-chip">0 ready</span>
+      </div>
+      <div class="progress" role="progressbar" aria-label="Rooms ready" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progress">
+        <span id="progress-bar" style="width: 0%"></span>
+      </div>
+    </div>
+    <div id="rooms" class="stack"></div>
+  </div>
+</div>
+
+<script src="../dreamin-extension-sdk.js"></script>
+<script src="shared.js"></script>
+<script>
+(async () => {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const status = $("status");
+  const errorBox = $("error");
+  const content = $("content");
+  const roomsEl = $("rooms");
+  const helpers = window.RoomReadiness;
+
+  function setError(message) {
+    errorBox.textContent = message;
+    errorBox.hidden = !message;
+  }
+
+  function setStatus(message, tone) {
+    status.textContent = message;
+    status.className = "status" + (tone ? " " + tone : "");
+  }
+
+  let dhq;
+  try {
+    dhq = await window.DreaminExtensionSDK.initDreaminExtension();
+  } catch (error) {
+    setStatus("Could not connect to DreaminHQ.", "error");
+    setError(error && error.message ? error.message : "The extension host did not answer.");
+    return;
+  }
+
+  const cfg = helpers.config(dhq);
+  $("title").textContent = cfg.title;
+  document.title = cfg.title;
+  if (cfg.exampleRooms) {
+    $("example-note").textContent = "Example rooms are shown because no rooms setting was provided. Update the extension settings to use your own room names.";
+    $("example-note").hidden = false;
+  }
+
+  let rooms = [];
+  let lastStatus = "";
+
+  function updateSummary() {
+    const ready = rooms.filter((room) => helpers.stats(room, cfg.checks).ready).length;
+    $("summary").textContent = ready + " of " + rooms.length + " rooms ready";
+    $("summary-chip").textContent = ready + " ready";
+    $("summary-chip").className = "chip " + (ready === rooms.length && rooms.length > 0 ? "chip-ok" : "chip-warn");
+    const pct = rooms.length ? Math.round((ready / rooms.length) * 100) : 0;
+    $("progress-bar").style.width = pct + "%";
+    $("progress").setAttribute("aria-valuenow", String(pct));
+  }
+
+  function renderRooms() {
+    roomsEl.replaceChildren();
+    for (const room of rooms) {
+      const info = helpers.stats(room, cfg.checks);
+      const card = document.createElement("section");
+      card.className = "card";
+      card.setAttribute("aria-labelledby", "room-" + room.id);
+
+      const head = document.createElement("div");
+      head.className = "row";
+      const titleWrap = document.createElement("div");
+      const heading = document.createElement("h2");
+      heading.id = "room-" + room.id;
+      heading.textContent = room.name;
+      titleWrap.append(heading);
+      const stamp = document.createElement("span");
+      stamp.className = "stamp";
+      stamp.textContent = helpers.formatStamp(room.updatedAt);
+      titleWrap.append(stamp);
+      head.append(titleWrap, helpers.statusChip(room, cfg.checks));
+
+      const progress = document.createElement("div");
+      progress.className = "progress";
+      progress.setAttribute("role", "progressbar");
+      progress.setAttribute("aria-label", room.name + " readiness");
+      progress.setAttribute("aria-valuemin", "0");
+      progress.setAttribute("aria-valuemax", String(info.total));
+      progress.setAttribute("aria-valuenow", String(info.done));
+      const bar = document.createElement("span");
+      bar.style.width = (info.total ? Math.round((info.done / info.total) * 100) : 0) + "%";
+      progress.append(bar);
+
+      const list = document.createElement("ul");
+      list.className = "checklist";
+      for (const item of cfg.checks) {
+        const li = document.createElement("li");
+        const label = document.createElement("label");
+        const input = document.createElement("input");
+        input.type = "checkbox";
+        input.checked = room.checked.has(item);
+        input.dataset.room = room.id;
+        input.dataset.item = item;
+        const text = document.createElement("span");
+        text.textContent = item;
+        label.className = input.checked ? "done" : "";
+        label.append(input, text);
+        li.append(label);
+        list.append(li);
+      }
+
+      const notesLabel = document.createElement("label");
+      notesLabel.className = "field";
+      const notesCaption = document.createElement("span");
+      notesCaption.textContent = "Notes for this room";
+      const notes = document.createElement("textarea");
+      notes.placeholder = "Example: spare HDMI cable is at the AV desk.";
+      notes.value = room.notes;
+      notes.dataset.room = room.id;
+      notesLabel.append(notesCaption, notes);
+
+      const actions = document.createElement("div");
+      actions.className = "row";
+      const hint = document.createElement("span");
+      hint.className = "note";
+      hint.textContent = info.ready ? "Everything checked for this room." : info.remaining + " check" + (info.remaining === 1 ? "" : "s") + " left.";
+      actions.append(hint);
+      if (room.exists) {
+        const reset = document.createElement("button");
+        reset.type = "button";
+        reset.className = "btn btn-danger";
+        reset.textContent = "Reset room";
+        reset.dataset.reset = room.id;
+        actions.append(reset);
+      }
+
+      card.append(head, progress, list, notesLabel, actions);
+      roomsEl.append(card);
+    }
+  }
+
+  function renderAll() {
+    renderRooms();
+    updateSummary();
+    dhq.ui.resize();
+  }
+
+  async function persist(room) {
+    try {
+      await helpers.saveRoom(dhq, room, cfg.checks);
+      setError("");
+      const info = helpers.stats(room, cfg.checks);
+      lastStatus = info.ready ? room.name + " is ready." : room.name + " saved. " + info.remaining + " to go.";
+      setStatus(lastStatus, "ok");
+      dhq.ui.toast(lastStatus);
+      renderAll();
+    } catch (error) {
+      setError("Could not save " + room.name + ": " + (error && error.message ? error.message : "unknown error"));
+      setStatus("Save failed.", "error");
+    }
+  }
+
+  async function load() {
+    setError("");
+    setStatus("Loading rooms…");
+    try {
+      rooms = await helpers.loadAll(dhq, cfg);
+      content.hidden = false;
+      setStatus("", "");
+      lastStatus = "";
+      renderAll();
+    } catch (error) {
+      setStatus("Could not load room checks.", "error");
+      setError((error && error.message ? error.message : "Unknown error") + " Check the extension permissions and try again.");
+    }
+  }
+
+  roomsEl.addEventListener("change", (event) => {
+    const target = event.target;
+    if (!(target instanceof HTMLElement)) return;
+
+    if (target.matches("input[type='checkbox'][data-room]")) {
+      const room = rooms.find((item) => item.id === target.dataset.room);
+      if (!room) return;
+      const item = target.dataset.item || "";
+      if (target.checked) room.checked.add(item);
+      else room.checked.delete(item);
+      void persist(room);
+      return;
+    }
+
+    if (target.matches("textarea[data-room]")) {
+      const room = rooms.find((item) => item.id === target.dataset.room);
+      if (!room) return;
+      const next = target.value.trim();
+      if (next === room.notes) return;
+      room.notes = next;
+      void persist(room);
+    }
+  });
+
+  let resetCandidate = null;
+
+  roomsEl.addEventListener("click", async (event) => {
+    const target = event.target;
+    if (!(target instanceof HTMLButtonElement) || !target.dataset.reset) return;
+    const room = rooms.find((item) => item.id === target.dataset.reset);
+    if (!room) return;
+    // window.confirm is blocked in a sandboxed iframe, so use a two-step button.
+    if (resetCandidate !== room.id) {
+      resetCandidate = room.id;
+      target.textContent = "Confirm reset";
+      window.setTimeout(() => {
+        if (resetCandidate === room.id) resetCandidate = null;
+      }, 5000);
+      return;
+    }
+    resetCandidate = null;
+    try {
+      await dhq.kv.delete(helpers.keyFor(room.name));
+      room.checked.clear();
+      room.notes = "";
+      room.exists = false;
+      room.updatedAt = null;
+      setStatus(room.name + " was reset.", "ok");
+      dhq.ui.toast(room.name + " reset");
+      renderAll();
+    } catch (error) {
+      setError("Could not reset " + room.name + ": " + (error && error.message ? error.message : "unknown error"));
+    }
+  });
+
+  $("refresh").addEventListener("click", () => void load());
+  await load();
+})();
+</script>
+</body>
+</html>

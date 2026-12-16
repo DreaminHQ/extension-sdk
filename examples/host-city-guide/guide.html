@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Host city guide</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="stack" style="max-width: 820px; margin: 0 auto;">
+  <div class="header">
+    <div>
+      <h1 id="title">Host city guide</h1>
+      <p class="hint" id="intro">Local places recommended by the organizing team.</p>
+    </div>
+    <button type="button" class="btn" id="refresh">Refresh</button>
+  </div>
+
+  <p class="note" id="preview-note" hidden>Example data is shown because no places have been saved yet in this preview.</p>
+  <p class="status" id="status" role="status">Loading the guide…</p>
+  <div class="alert" id="error" role="alert" hidden></div>
+  <div id="content" class="stack" hidden>
+    <div id="groups" class="stack"></div>
+    <div class="empty" id="empty" hidden>The organizer has not added places to the city guide yet. Check back closer to the event.</div>
+  </div>
+</div>
+
+<script src="../dreamin-extension-sdk.js"></script>
+<script src="shared.js"></script>
+<script>
+(async () => {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const helpers = window.CityGuide;
+
+  let dhq;
+  try {
+    dhq = await window.DreaminExtensionSDK.initDreaminExtension();
+  } catch (error) {
+    $("status").textContent = "Could not connect to DreaminHQ.";
+    $("error").textContent = error && error.message ? error.message : "The extension host did not answer. Try Refresh.";
+    $("error").hidden = false;
+    return;
+  }
+
+  const cfg = helpers.settings(dhq);
+  $("title").textContent = cfg.title;
+  document.title = cfg.title;
+  $("intro").textContent = cfg.intro;
+
+  function placeCard(place) {
+    const card = document.createElement("article");
+    card.className = "card place";
+
+    const head = document.createElement("div");
+    head.className = "row";
+    const name = document.createElement("h2");
+    name.textContent = place.name;
+    const chip = document.createElement("span");
+    chip.className = "chip";
+    chip.textContent = place.category;
+    head.append(name, chip);
+    card.append(head);
+
+    if (place.area) {
+      const area = document.createElement("p");
+      area.className = "place-meta";
+      area.textContent = place.area;
+      card.append(area);
+    }
+    if (place.tip) {
+      const tip = document.createElement("p");
+      tip.className = "place-tip";
+      tip.textContent = place.tip;
+      card.append(tip);
+    }
+    if (place.url) {
+      const link = document.createElement("a");
+      link.href = place.url;
+      link.textContent = "Open link";
+      link.addEventListener("click", (event) => {
+        event.preventDefault();
+        dhq.ui.navigate(place.url);
+      });
+      card.append(link);
+    }
+    return card;
+  }
+
+  function render(places, usingExamples) {
+    $("preview-note").hidden = !usingExamples;
+    $("empty").hidden = places.length > 0;
+    $("content").hidden = false;
+    const groupsEl = $("groups");
+    groupsEl.replaceChildren();
+
+    let currentCategory = "";
+    let grid = null;
+    for (const place of places) {
+      if (place.category !== currentCategory) {
+        currentCategory = place.category;
+        const section = document.createElement("section");
+        section.className = "stack";
+        const heading = document.createElement("h3");
+        heading.textContent = currentCategory;
+        grid = document.createElement("div");
+        grid.className = "guide-grid";
+        section.append(heading, grid);
+        groupsEl.append(section);
+      }
+      grid.append(placeCard(place));
+    }
+    dhq.ui.resize();
+  }
+
+  let loading = false;
+  async function load() {
+    if (loading) return;
+    loading = true;
+    $("error").hidden = true;
+    $("status").hidden = false;
+    $("status").className = "status";
+    $("status").textContent = "Loading the guide…";
+    try {
+      let places = await helpers.loadPlaces(dhq);
+      let usingExamples = false;
+      if (dhq.isMock && places.length === 0) {
+        places = helpers.sortPlaces(helpers.SAMPLE_PLACES.map((place, index) => ({ id: "sample-" + index, ...place })));
+        usingExamples = true;
+      }
+      $("status").hidden = true;
+      render(places, usingExamples);
+    } catch (error) {
+      $("status").textContent = "Could not load the city guide.";
+      $("status").className = "status";
+      $("error").textContent = (error && error.message ? error.message : "Unknown error") + " Try Refresh.";
+      $("error").hidden = false;
+    } finally {
+      loading = false;
+    }
+  }
+
+  $("refresh").addEventListener("click", () => void load());
+  await load();
+})();
+</script>
+</body>
+</html>

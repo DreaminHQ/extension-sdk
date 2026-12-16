@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Room readiness</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body class="card-page">
+<div class="card">
+  <div class="card-summary">
+    <div>
+      <h1 id="title">Room readiness</h1>
+      <p class="hint" id="summary">Loading rooms…</p>
+    </div>
+    <button type="button" class="btn" id="refresh" aria-label="Refresh room readiness">Refresh</button>
+  </div>
+  <div class="alert" id="error" role="alert" hidden></div>
+  <p class="status" id="status" role="status">Loading…</p>
+  <div class="progress" role="progressbar" aria-label="Rooms ready" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progress" hidden>
+    <span id="progress-bar" style="width: 0%"></span>
+  </div>
+  <ul class="room-lines" id="rooms" hidden></ul>
+  <p class="note" id="example-note" hidden>Example rooms. Add your room list in the extension settings.</p>
+  <p class="note" id="hint" hidden>Open Room readiness from the portal sidebar to tick checks and add notes.</p>
+</div>
+
+<script src="../dreamin-extension-sdk.js"></script>
+<script src="shared.js"></script>
+<script>
+(async () => {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const helpers = window.RoomReadiness;
+
+  let dhq;
+  try {
+    dhq = await window.DreaminExtensionSDK.initDreaminExtension();
+  } catch (error) {
+    $("summary").textContent = "Could not connect to DreaminHQ.";
+    $("error").textContent = error && error.message ? error.message : "The extension host did not answer.";
+    $("error").hidden = false;
+    return;
+  }
+
+  const cfg = helpers.config(dhq);
+  $("title").textContent = cfg.title;
+
+  function render(rooms) {
+    const ready = rooms.filter((room) => helpers.stats(room, cfg.checks).ready).length;
+    $("summary").textContent = ready + " of " + rooms.length + " rooms ready";
+    $("summary").className = "hint";
+    $("progress").hidden = false;
+    const pct = rooms.length ? Math.round((ready / rooms.length) * 100) : 0;
+    $("progress-bar").style.width = pct + "%";
+    $("progress").setAttribute("aria-valuenow", String(pct));
+
+    const list = $("rooms");
+    list.replaceChildren();
+    for (const room of rooms) {
+      const li = document.createElement("li");
+      const text = document.createElement("span");
+      text.className = "name";
+      text.textContent = room.name;
+      const next = helpers.nextCheck(room, cfg.checks);
+      if (next) {
+        const nextEl = document.createElement("span");
+        nextEl.className = "next";
+        nextEl.textContent = "Next: " + next;
+        text.append(nextEl);
+      }
+      li.append(text, helpers.statusChip(room, cfg.checks));
+      list.append(li);
+    }
+    list.hidden = rooms.length === 0;
+    $("status").hidden = true;
+    $("hint").hidden = false;
+    dhq.ui.resize();
+  }
+
+  let loading = false;
+  async function load() {
+    if (loading) return;
+    loading = true;
+    $("error").hidden = true;
+    $("status").hidden = false;
+    $("status").className = "status";
+    $("status").textContent = "Loading room checks…";
+    try {
+      const rooms = await helpers.loadAll(dhq, cfg);
+      $("example-note").hidden = !cfg.exampleRooms;
+      render(rooms);
+    } catch (error) {
+      $("status").textContent = "Could not load room checks.";
+      $("status").className = "status error";
+      $("error").textContent = (error && error.message ? error.message : "Unknown error") + " Try Refresh.";
+      $("error").hidden = false;
+    } finally {
+      loading = false;
+    }
+  }
+
+  $("refresh").addEventListener("click", () => void load());
+  await load();
+})();
+</script>
+</body>
+</html>

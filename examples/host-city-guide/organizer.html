@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Host city guide</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="stack">
+  <div class="header">
+    <div>
+      <h1 id="title">Host city guide</h1>
+      <p class="hint">Add local places and practical tips. Attendees see the read-only guide in the app More tab.</p>
+    </div>
+    <button type="button" class="btn" id="refresh">Refresh</button>
+  </div>
+
+  <p class="note" id="preview-note" hidden>Mock preview: changes stay in this tab session only.</p>
+  <p class="status" id="status" role="status">Loading places…</p>
+  <div class="alert" id="error" role="alert" hidden></div>
+
+  <form class="card" id="form" hidden>
+    <div class="row">
+      <h2 id="form-title">Add a place</h2>
+      <button type="button" class="btn" id="cancel" hidden>Cancel edit</button>
+    </div>
+    <div class="form-grid">
+      <label class="field">
+        <span>Name *</span>
+        <input type="text" id="name" required maxlength="80" placeholder="Example: Central Coffee">
+      </label>
+      <label class="field">
+        <span>Category</span>
+        <select id="category"></select>
+      </label>
+      <label class="field">
+        <span>Area or walking note</span>
+        <input type="text" id="area" maxlength="80" placeholder="Example: 5 min from the venue">
+      </label>
+      <label class="field">
+        <span>Link (optional, https)</span>
+        <input type="url" id="url" placeholder="https://maps.example.com/..." pattern="https://.*">
+      </label>
+      <label class="field wide">
+        <span>Tip for attendees</span>
+        <textarea id="tip" maxlength="400" placeholder="Example: Quiet before 9am, step-free entrance on the side street."></textarea>
+      </label>
+    </div>
+    <div class="row">
+      <span class="note">Changes appear for attendees the next time they open the guide.</span>
+      <button type="submit" class="btn btn-primary" id="save">Add place</button>
+    </div>
+  </form>
+
+  <div id="content" class="stack" hidden>
+    <div class="row">
+      <p class="big" id="count">0 places</p>
+      <span class="chip" id="count-chip">0 places</span>
+    </div>
+    <div id="places" class="editor-list"></div>
+    <div class="empty" id="empty" hidden>No places yet. Add the first local recommendation above.</div>
+  </div>
+</div>
+
+<script src="../dreamin-extension-sdk.js"></script>
+<script src="shared.js"></script>
+<script>
+(async () => {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const helpers = window.CityGuide;
+  const status = $("status");
+  const errorBox = $("error");
+  const form = $("form");
+  const placesEl = $("places");
+
+  function setError(message) {
+    errorBox.textContent = message;
+    errorBox.hidden = !message;
+  }
+
+  let dhq;
+  try {
+    dhq = await window.DreaminExtensionSDK.initDreaminExtension();
+  } catch (error) {
+    status.textContent = "Could not connect to DreaminHQ.";
+    setError(error && error.message ? error.message : "The extension host did not answer.");
+    return;
+  }
+
+  const cfg = helpers.settings(dhq);
+  $("title").textContent = cfg.title;
+  document.title = cfg.title;
+  $("preview-note").hidden = !dhq.isMock;
+
+  for (const category of helpers.CATEGORIES) {
+    const option = document.createElement("option");
+    option.value = category;
+    option.textContent = category;
+    $("category").append(option);
+  }
+
+  let places = [];
+  let editingId = null;
+
+  function resetForm() {
+    editingId = null;
+    form.reset();
+    $("category").value = helpers.CATEGORIES[0];
+    $("form-title").textContent = "Add a place";
+    $("save").textContent = "Add place";
+    $("cancel").hidden = true;
+  }
+
+  function fillForm(place) {
+    editingId = place.id;
+    $("name").value = place.name;
+    $("category").value = place.category;
+    $("area").value = place.area;
+    $("url").value = place.url;
+    $("tip").value = place.tip;
+    $("form-title").textContent = "Edit place";
+    $("save").textContent = "Save changes";
+    $("cancel").hidden = false;
+    $("name").focus();
+  }
+
+  function render() {
+    $("content").hidden = false;
+    $("count").textContent = places.length + " place" + (places.length === 1 ? "" : "s");
+    $("count-chip").textContent = places.length + " saved";
+    $("empty").hidden = places.length > 0;
+    placesEl.replaceChildren();
+
+    for (const place of places) {
+      const row = document.createElement("article");
+      row.className = "editor-item";
+
+      const main = document.createElement("div");
+      main.className = "main";
+      const head = document.createElement("div");
+      head.className = "row";
+      const name = document.createElement("h2");
+      name.textContent = place.name;
+      const chip = document.createElement("span");
+      chip.className = "chip";
+      chip.textContent = place.category;
+      head.append(name, chip);
+      main.append(head);
+
+      if (place.area) {
+        const meta = document.createElement("span");
+        meta.className = "place-meta";
+        meta.textContent = place.area;
+        main.append(meta);
+      }
+      if (place.tip) {
+        const tip = document.createElement("p");
+        tip.className = "place-tip";
+        tip.textContent = place.tip;
+        main.append(tip);
+      }
+      if (place.url) {
+        const link = document.createElement("a");
+        link.href = place.url;
+        link.textContent = "Open link";
+        link.addEventListener("click", (event) => {
+          event.preventDefault();
+          dhq.ui.navigate(place.url);
+        });
+        main.append(link);
+      }
+
+      const actions = document.createElement("div");
+      actions.className = "actions";
+      const edit = document.createElement("button");
+      edit.type = "button";
+      edit.className = "btn";
+      edit.textContent = "Edit";
+      edit.dataset.edit = place.id;
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "btn btn-danger";
+      remove.textContent = "Remove";
+      remove.dataset.remove = place.id;
+      actions.append(edit, remove);
+
+      row.append(main, actions);
+      placesEl.append(row);
+    }
+    dhq.ui.resize();
+  }
+
+  async function load() {
+    setError("");
+    status.hidden = false;
+    status.textContent = "Loading places…";
+    try {
+      places = await helpers.loadPlaces(dhq);
+      form.hidden = false;
+      status.hidden = true;
+      if (editingId && !places.some((place) => place.id === editingId)) resetForm();
+      render();
+    } catch (error) {
+      status.textContent = "Could not load the guide.";
+      setError((error && error.message ? error.message : "Unknown error") + " Check the extension permissions and try again.");
+    }
+  }
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    setError("");
+    const name = $("name").value.trim();
+    if (!name) {
+      setError("Add a name for the place.");
+      $("name").focus();
+      return;
+    }
+    const url = $("url").value.trim();
+    if (url && !/^https:\/\//i.test(url)) {
+      setError("Links must start with https://.");
+      $("url").focus();
+      return;
+    }
+    const place = {
+      name,
+      category: $("category").value,
+      area: $("area").value.trim(),
+      tip: $("tip").value.trim(),
+      url,
+    };
+    const id = editingId || helpers.newId();
+    $("save").disabled = true;
+    try {
+      const saved = await helpers.savePlace(dhq, id, place);
+      const index = places.findIndex((item) => item.id === id);
+      if (index >= 0) places[index] = saved;
+      else places.push(saved);
+      places = helpers.sortPlaces(places);
+      const wasEditing = Boolean(editingId);
+      resetForm();
+      status.hidden = false;
+      status.textContent = wasEditing ? "Place updated." : "Place added.";
+      dhq.ui.toast(wasEditing ? "Place updated" : "Place added");
+      render();
+    } catch (error) {
+      setError("Could not save this place: " + (error && error.message ? error.message : "unknown error"));
+    } finally {
+      $("save").disabled = false;
+    }
+  });
+
+  let removeCandidate = null;
+
+  placesEl.addEventListener("click", async (event) => {
+    const target = event.target;
+    if (!(target instanceof HTMLButtonElement)) return;
+    const editId = target.dataset.edit;
+    const removeId = target.dataset.remove;
+    if (editId) {
+      const place = places.find((item) => item.id === editId);
+      if (place) fillForm(place);
+      return;
+    }
+    if (!removeId) return;
+    const place = places.find((item) => item.id === removeId);
+    if (!place) return;
+    // window.confirm is blocked in a sandboxed iframe, so use a two-step button.
+    if (removeCandidate !== removeId) {
+      removeCandidate = removeId;
+      target.textContent = "Confirm remove";
+      window.setTimeout(() => {
+        if (removeCandidate === removeId) removeCandidate = null;
+      }, 5000);
+      return;
+    }
+    removeCandidate = null;
+    try {
+      await dhq.kv.delete("place:" + removeId);
+      places = places.filter((item) => item.id !== removeId);
+      if (editingId === removeId) resetForm();
+      status.hidden = false;
+      status.textContent = "Place removed.";
+      dhq.ui.toast("Place removed");
+      render();
+    } catch (error) {
+      setError("Could not remove this place: " + (error && error.message ? error.message : "unknown error"));
+    }
+  });
+
+  $("cancel").addEventListener("click", resetForm);
+  $("refresh").addEventListener("click", () => void load());
+  await load();
+})();
+</script>
+</body>
+</html>
