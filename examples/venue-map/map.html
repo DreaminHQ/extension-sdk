@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Venue map</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="stack">
+  <div class="header">
+    <div>
+      <h1 id="title">Venue map</h1>
+      <p class="hint" id="intro">Find rooms, entrances and sponsor booths on the floor plan.</p>
+      <p class="note" id="event-line"></p>
+      <p class="note" id="viewer-line"></p>
+    </div>
+    <button type="button" class="btn" id="refresh">Refresh</button>
+  </div>
+
+  <p class="note" id="preview-note" hidden>Mock preview: sample pins are shown for local preview.</p>
+  <p class="status" id="status" role="status">Loading the venue map…</p>
+  <div class="alert" id="error" role="alert" hidden></div>
+
+  <div id="content" class="stack" hidden>
+    <div class="card">
+      <div class="floorplan" id="plan" role="img" aria-label="Venue floor plan with pins"></div>
+      <div class="legend" aria-label="Pin categories">
+        <span class="legend-item"><span class="legend-dot cat-entrance"></span>Entrance</span>
+        <span class="legend-item"><span class="legend-dot cat-room"></span>Room</span>
+        <span class="legend-item"><span class="legend-dot cat-sponsor"></span>Sponsor</span>
+        <span class="legend-item"><span class="legend-dot cat-food"></span>Food</span>
+        <span class="legend-item"><span class="legend-dot cat-restroom"></span>Restroom</span>
+        <span class="legend-item"><span class="legend-dot cat-other"></span>Other</span>
+      </div>
+    </div>
+    <div id="groups" class="stack"></div>
+    <div class="empty" id="empty" hidden>No venue pins yet. Ask the organizing team to add them.</div>
+  </div>
+</div>
+
+<script src="../dreamin-extension-sdk.js"></script>
+<script src="shared.js"></script>
+<script>
+(async () => {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const helpers = window.VenueMap;
+  const status = $("status");
+  const errorBox = $("error");
+  let dhq = null;
+  let loading = false;
+
+  function setError(message) {
+    errorBox.textContent = message;
+    errorBox.hidden = !message;
+  }
+
+  function categoryClass(category) {
+    return helpers.CATEGORY_CLASS[category] || "cat-other";
+  }
+
+  function renderPlan(pins) {
+    const plan = $("plan");
+    plan.replaceChildren();
+    for (const pin of pins) {
+      const marker = document.createElement("span");
+      marker.className = "pin " + categoryClass(pin.category);
+      marker.style.left = Math.max(0, Math.min(100, pin.x)) + "%";
+      marker.style.top = Math.max(0, Math.min(100, pin.y)) + "%";
+      marker.title = pin.name + (pin.floor ? " · " + pin.floor : "");
+      marker.setAttribute("aria-label", pin.name);
+      marker.textContent = pin.name.slice(0, 1).toUpperCase();
+      plan.append(marker);
+    }
+  }
+
+  function pinCard(pin) {
+    const card = document.createElement("div");
+    card.className = "card place";
+    const title = document.createElement("h2");
+    title.textContent = pin.name;
+    const meta = document.createElement("p");
+    meta.className = "place-meta";
+    meta.textContent = [pin.category, pin.floor].filter(Boolean).join(" · ");
+    card.append(title, meta);
+    if (pin.note) {
+      const note = document.createElement("p");
+      note.className = "place-tip";
+      note.textContent = pin.note;
+      card.append(note);
+    }
+    return card;
+  }
+
+  function render(pins, usingExamples) {
+    $("preview-note").hidden = !usingExamples;
+    $("empty").hidden = pins.length > 0;
+    $("content").hidden = false;
+    renderPlan(pins);
+    const groupsEl = $("groups");
+    groupsEl.replaceChildren();
+
+    let currentCategory = "";
+    let grid = null;
+    for (const pin of pins) {
+      if (pin.category !== currentCategory) {
+        currentCategory = pin.category;
+        const section = document.createElement("section");
+        section.className = "stack";
+        const heading = document.createElement("h3");
+        heading.textContent = currentCategory;
+        grid = document.createElement("div");
+        grid.className = "guide-grid";
+        section.append(heading, grid);
+        groupsEl.append(section);
+      }
+      grid.append(pinCard(pin));
+    }
+    dhq.ui.resize();
+  }
+
+  async function load() {
+    if (loading) return;
+    loading = true;
+    setError("");
+    status.hidden = false;
+    status.textContent = "Loading the venue map…";
+    try {
+      let pins = await helpers.loadPins(dhq);
+      let usingExamples = false;
+      if (dhq.isMock && pins.length === 0) {
+        pins = helpers.sortPins(helpers.SAMPLE_PINS.map((pin, index) => ({ id: "sample-" + index, ...pin })));
+        usingExamples = true;
+      }
+      status.hidden = true;
+      render(pins, usingExamples);
+    } catch (error) {
+      status.textContent = "Could not load the venue map.";
+      setError((error && error.message ? error.message : "Unknown error") + " Try Refresh.");
+    } finally {
+      loading = false;
+    }
+  }
+
+  dhq = await window.DreaminExtensionSDK.initDreaminExtension();
+  const cfg = helpers.settings(dhq);
+  $("title").textContent = cfg.title;
+  $("intro").textContent = cfg.intro;
+  document.title = cfg.title;
+
+  if (!dhq.isMock) {
+    try {
+      const event = await dhq.api.getEvent();
+      $("event-line").textContent = [event.name, event.venue || event.city].filter(Boolean).join(" · ");
+    } catch {
+      $("event-line").textContent = "";
+    }
+    try {
+      const me = await dhq.api.getMe();
+      $("viewer-line").textContent = me.displayName ? "Viewing as " + me.displayName : "";
+    } catch {
+      $("viewer-line").textContent = "";
+    }
+  }
+
+  $("refresh").addEventListener("click", () => void load());
+  await load();
+})();
+</script>
+</body>
+</html>

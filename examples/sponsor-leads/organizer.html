@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sponsor leads</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="stack">
+  <div class="header">
+    <div>
+      <h1 id="title">Sponsor leads</h1>
+      <p class="hint">Booth leads captured by crew in the crew app. Review them here or export a CSV for the sponsor.</p>
+    </div>
+    <div class="actions">
+      <button type="button" class="btn" id="refresh">Refresh</button>
+      <button type="button" class="btn btn-primary" id="export" disabled>Export CSV</button>
+    </div>
+  </div>
+
+  <p class="note" id="preview-note" hidden>Mock preview: sample leads are shown for local preview.</p>
+  <p class="status" id="status" role="status">Loading leads…</p>
+  <div class="alert" id="error" role="alert" hidden></div>
+
+  <div class="row" id="summary" hidden>
+    <p class="big" id="count">0 leads</p>
+    <label class="field" style="min-width: 210px;">
+      <span>Filter by sponsor</span>
+      <select id="sponsor-filter"></select>
+    </label>
+  </div>
+
+  <section class="card" id="sponsors-card" hidden>
+    <h2>Sponsor booths</h2>
+    <div class="sponsor-grid" id="sponsors"></div>
+  </section>
+
+  <div class="lead-list" id="leads" hidden></div>
+  <div class="empty" id="empty" hidden>No leads captured yet. Crew can record a booth visitor from the crew app.</div>
+</div>
+
+<script src="../dreamin-extension-sdk.js"></script>
+<script src="shared.js"></script>
+<script>
+(async () => {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const helpers = window.SponsorLeads;
+  const status = $("status");
+  const errorBox = $("error");
+  const listEl = $("leads");
+  let dhq = null;
+  let sponsors = [];
+  let leads = [];
+  let confirmingId = null;
+  let loading = false;
+
+  function setError(message) {
+    errorBox.textContent = message;
+    errorBox.hidden = !message;
+  }
+
+  function visibleLeads() {
+    const filter = $("sponsor-filter").value;
+    if (!filter || filter === "all") return leads;
+    return leads.filter((lead) => lead.sponsorId === filter);
+  }
+
+  function renderSponsors() {
+    const grid = $("sponsors");
+    grid.replaceChildren();
+    $("sponsors-card").hidden = sponsors.length === 0;
+    for (const sp of sponsors) {
+      const card = document.createElement("div");
+      card.className = "sponsor";
+      const name = document.createElement("strong");
+      name.textContent = sp.name;
+      const meta = document.createElement("span");
+      meta.className = "meta";
+      meta.textContent = [sp.tier, sp.booth ? "Booth " + sp.booth : "", sp.leadCaptureEnabled ? "Capture on" : "Capture off"]
+        .filter(Boolean)
+        .join(" · ");
+      card.append(name, meta);
+      grid.append(card);
+    }
+  }
+
+  function renderFilter() {
+    const select = $("sponsor-filter");
+    const previous = select.value || "all";
+    select.replaceChildren();
+    const all = document.createElement("option");
+    all.value = "all";
+    all.textContent = "All sponsors";
+    select.append(all);
+    const seen = new Map();
+    for (const sp of sponsors) seen.set(sp.id, sp.name);
+    for (const lead of leads) if (!seen.has(lead.sponsorId)) seen.set(lead.sponsorId, lead.sponsorName);
+    for (const [id, name] of seen) {
+      const option = document.createElement("option");
+      option.value = id;
+      option.textContent = name;
+      select.append(option);
+    }
+    select.value = seen.has(previous) || previous === "all" ? previous : "all";
+  }
+
+  function renderLeads() {
+    const shown = visibleLeads();
+    listEl.replaceChildren();
+    listEl.hidden = leads.length === 0;
+    $("empty").hidden = leads.length > 0;
+    $("summary").hidden = leads.length === 0 && sponsors.length === 0;
+    $("count").textContent = leads.length === 1 ? "1 lead" : leads.length + " leads";
+    $("export").disabled = shown.length === 0;
+
+    for (const lead of shown) {
+      const row = document.createElement("div");
+      row.className = "lead";
+      const main = document.createElement("div");
+      main.className = "main";
+      const name = document.createElement("strong");
+      name.textContent = lead.name;
+      const meta = document.createElement("span");
+      meta.className = "lead-meta";
+      meta.textContent = [lead.email, lead.company].filter(Boolean).join(" · ");
+      const byline = document.createElement("span");
+      byline.className = "lead-meta";
+      byline.textContent = [
+        lead.sponsorName + (lead.sponsorBooth ? " (Booth " + lead.sponsorBooth + ")" : ""),
+        helpers.formatTime(lead.createdAt),
+      ]
+        .filter(Boolean)
+        .join(" · ");
+      main.append(name, meta, byline);
+      if (lead.note) {
+        const note = document.createElement("span");
+        note.className = "lead-note";
+        note.textContent = lead.note;
+        main.append(note);
+      }
+      const actions = document.createElement("div");
+      actions.className = "actions";
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "btn btn-danger";
+      remove.textContent = confirmingId === lead.id ? "Confirm remove" : "Remove";
+      remove.addEventListener("click", () => {
+        if (confirmingId === lead.id) void removeLead(lead.id);
+        else {
+          confirmingId = lead.id;
+          renderLeads();
+        }
+      });
+      actions.append(remove);
+      row.append(main, actions);
+      listEl.append(row);
+    }
+    dhq.ui.resize();
+  }
+
+  async function removeLead(id) {
+    setError("");
+    try {
+      await helpers.removeLead(dhq, id);
+      confirmingId = null;
+      dhq.ui.toast("Lead removed");
+      await load();
+    } catch (error) {
+      setError("Could not remove that lead: " + (error && error.message ? error.message : "Unknown error"));
+    }
+  }
+
+  async function load() {
+    if (loading) return;
+    loading = true;
+    setError("");
+    status.hidden = false;
+    status.textContent = "Loading leads…";
+    try {
+      sponsors = await helpers.loadSponsors(dhq);
+      leads = await helpers.loadLeads(dhq);
+      let usingExamples = false;
+      if (dhq.isMock && leads.length === 0) {
+        leads = helpers.SAMPLE_LEADS.slice();
+        usingExamples = true;
+      }
+      $("preview-note").hidden = !usingExamples;
+      status.hidden = true;
+      renderSponsors();
+      renderFilter();
+      renderLeads();
+    } catch (error) {
+      status.textContent = "Could not load sponsor leads.";
+      setError((error && error.message ? error.message : "Unknown error") + " Try Refresh.");
+    } finally {
+      loading = false;
+    }
+  }
+
+  function exportCsv() {
+    const shown = visibleLeads();
+    if (shown.length === 0) return;
+    try {
+      const csv = helpers.leadsToCsv(shown);
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "sponsor-leads.csv";
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      dhq.ui.toast("Exported " + shown.length + (shown.length === 1 ? " lead" : " leads"));
+    } catch {
+      setError("Could not prepare the CSV download in this browser.");
+    }
+  }
+
+  dhq = await window.DreaminExtensionSDK.initDreaminExtension();
+  $("refresh").addEventListener("click", () => void load());
+  $("export").addEventListener("click", exportCsv);
+  $("sponsor-filter").addEventListener("change", () => {
+    confirmingId = null;
+    renderLeads();
+  });
+  await load();
+})();
+</script>
+</body>
+</html>

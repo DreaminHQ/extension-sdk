@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Venue map</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="stack">
+  <div class="header">
+    <div>
+      <h1 id="title">Venue map</h1>
+      <p class="hint" id="intro">Pin rooms, entrances and sponsor booths. Attendees and crew see the read-only map.</p>
+      <p class="note" id="event-line"></p>
+    </div>
+    <button type="button" class="btn" id="refresh">Refresh</button>
+  </div>
+
+  <p class="note" id="preview-note" hidden>Mock preview: changes stay in this tab session only.</p>
+  <p class="status" id="status" role="status">Loading map pins…</p>
+  <div class="alert" id="error" role="alert" hidden></div>
+
+  <div class="card" id="plan-card" hidden>
+    <div class="row">
+      <h2>Floor plan</h2>
+      <span class="note">Click the plan to position the pin being edited.</span>
+    </div>
+    <div class="floorplan" id="plan" aria-label="Floor plan preview"></div>
+    <div class="legend" aria-label="Pin categories">
+      <span class="legend-item"><span class="legend-dot cat-entrance"></span>Entrance</span>
+      <span class="legend-item"><span class="legend-dot cat-room"></span>Room</span>
+      <span class="legend-item"><span class="legend-dot cat-sponsor"></span>Sponsor</span>
+      <span class="legend-item"><span class="legend-dot cat-food"></span>Food</span>
+      <span class="legend-item"><span class="legend-dot cat-restroom"></span>Restroom</span>
+      <span class="legend-item"><span class="legend-dot cat-other"></span>Other</span>
+    </div>
+  </div>
+
+  <form class="card" id="form" hidden>
+    <div class="row">
+      <h2 id="form-title">Add a pin</h2>
+      <button type="button" class="btn" id="cancel" hidden>Cancel edit</button>
+    </div>
+    <div class="form-grid">
+      <label class="field">
+        <span>Name *</span>
+        <input type="text" id="name" required maxlength="80" placeholder="Example: Main hall">
+      </label>
+      <label class="field">
+        <span>Category</span>
+        <select id="category"></select>
+      </label>
+      <label class="field">
+        <span>Area or floor</span>
+        <input type="text" id="floor" maxlength="60" placeholder="Example: Ground floor">
+      </label>
+      <label class="field">
+        <span>Left position (0–100%)</span>
+        <input type="number" id="x" min="0" max="100" step="1" value="50">
+      </label>
+      <label class="field">
+        <span>Top position (0–100%)</span>
+        <input type="number" id="y" min="0" max="100" step="1" value="50">
+      </label>
+      <label class="field wide">
+        <span>Wayfinding note</span>
+        <textarea id="note" maxlength="300" placeholder="Example: Step-free entrance on the east side."></textarea>
+      </label>
+    </div>
+    <div class="row">
+      <span class="note">Changes appear for attendees and crew the next time they open the map.</span>
+      <button type="submit" class="btn btn-primary" id="save">Add pin</button>
+    </div>
+  </form>
+
+  <div id="content" class="stack" hidden>
+    <div class="row">
+      <p class="big" id="count">0 pins</p>
+      <span class="chip" id="count-chip">0 pins</span>
+    </div>
+    <div id="pins" class="editor-list"></div>
+    <div class="empty" id="empty" hidden>No pins yet. Add the first point of interest above.</div>
+  </div>
+</div>
+
+<script src="../dreamin-extension-sdk.js"></script>
+<script src="shared.js"></script>
+<script>
+(async () => {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const helpers = window.VenueMap;
+  const status = $("status");
+  const errorBox = $("error");
+  const form = $("form");
+  const pinsEl = $("pins");
+  let dhq = null;
+  let pins = [];
+  let editingId = null;
+  let confirmingId = null;
+  let loading = false;
+
+  function setError(message) {
+    errorBox.textContent = message;
+    errorBox.hidden = !message;
+  }
+
+  function categoryClass(category) {
+    return helpers.CATEGORY_CLASS[category] || "cat-other";
+  }
+
+  function renderPlan() {
+    const plan = $("plan");
+    plan.replaceChildren();
+    const dragging = editingId ? pins.find((p) => p.id === editingId) : null;
+    const inputX = Number($("x").value);
+    const inputY = Number($("y").value);
+    const shown = dragging
+      ? pins.map((p) =>
+          p.id === editingId
+            ? {
+                ...p,
+                x: Number.isFinite(inputX) ? Math.max(0, Math.min(100, inputX)) : p.x,
+                y: Number.isFinite(inputY) ? Math.max(0, Math.min(100, inputY)) : p.y,
+              }
+            : p,
+        )
+      : pins;
+    for (const pin of shown) {
+      const marker = document.createElement("span");
+      marker.className = "pin " + categoryClass(pin.category);
+      marker.style.left = Math.max(0, Math.min(100, pin.x)) + "%";
+      marker.style.top = Math.max(0, Math.min(100, pin.y)) + "%";
+      marker.title = pin.name;
+      marker.setAttribute("aria-label", pin.name);
+      marker.textContent = pin.name.slice(0, 1).toUpperCase();
+      plan.append(marker);
+    }
+    const label = document.createElement("span");
+    label.className = "floorplan-label";
+    label.textContent = "Floor plan preview";
+    plan.append(label);
+  }
+
+  function renderPins() {
+    pinsEl.replaceChildren();
+    $("empty").hidden = pins.length > 0;
+    $("content").hidden = false;
+    $("count").textContent = pins.length + (pins.length === 1 ? " pin" : " pins");
+    $("count-chip").textContent = pins.length === 1 ? "1 pin" : pins.length + " pins";
+    for (const pin of pins) {
+      const item = document.createElement("div");
+      item.className = "editor-item";
+      const main = document.createElement("div");
+      main.className = "main";
+      const title = document.createElement("strong");
+      title.textContent = pin.name;
+      const meta = document.createElement("span");
+      meta.className = "place-meta";
+      meta.textContent = [pin.category, pin.floor, "x " + pin.x + "%", "y " + pin.y + "%"].filter(Boolean).join(" · ");
+      main.append(title, meta);
+      if (pin.note) {
+        const note = document.createElement("span");
+        note.className = "place-tip";
+        note.textContent = pin.note;
+        main.append(note);
+      }
+      const actions = document.createElement("div");
+      actions.className = "actions";
+      const edit = document.createElement("button");
+      edit.type = "button";
+      edit.className = "btn";
+      edit.textContent = "Edit";
+      edit.addEventListener("click", () => startEdit(pin));
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "btn btn-danger";
+      remove.textContent = confirmingId === pin.id ? "Confirm remove" : "Remove";
+      remove.addEventListener("click", () => {
+        if (confirmingId === pin.id) void removePin(pin.id);
+        else {
+          confirmingId = pin.id;
+          renderPins();
+        }
+      });
+      actions.append(edit, remove);
+      item.append(main, actions);
+      pinsEl.append(item);
+    }
+    renderPlan();
+    dhq.ui.resize();
+  }
+
+  function startEdit(pin) {
+    editingId = pin.id;
+    confirmingId = null;
+    $("form-title").textContent = "Edit pin";
+    $("save").textContent = "Save changes";
+    $("cancel").hidden = false;
+    $("name").value = pin.name;
+    $("category").value = pin.category;
+    $("floor").value = pin.floor;
+    $("x").value = String(pin.x);
+    $("y").value = String(pin.y);
+    $("note").value = pin.note;
+    renderPins();
+    $("name").focus();
+  }
+
+  function resetForm() {
+    editingId = null;
+    confirmingId = null;
+    form.reset();
+    $("category").value = "Room";
+    $("x").value = "50";
+    $("y").value = "50";
+    $("form-title").textContent = "Add a pin";
+    $("save").textContent = "Add pin";
+    $("cancel").hidden = true;
+  }
+
+  async function removePin(id) {
+    setError("");
+    try {
+      await helpers.removePin(dhq, id);
+      if (editingId === id) resetForm();
+      confirmingId = null;
+      dhq.ui.toast("Pin removed");
+      await load();
+    } catch (error) {
+      setError("Could not remove that pin: " + (error && error.message ? error.message : "Unknown error"));
+    }
+  }
+
+  async function load() {
+    if (loading) return;
+    loading = true;
+    setError("");
+    status.hidden = false;
+    status.textContent = "Loading map pins…";
+    try {
+      pins = await helpers.loadPins(dhq);
+      let usingExamples = false;
+      if (dhq.isMock && pins.length === 0) {
+        pins = helpers.sortPins(helpers.SAMPLE_PINS.map((pin, index) => ({ id: "sample-" + index, ...pin })));
+        usingExamples = true;
+      }
+      $("preview-note").hidden = !usingExamples;
+      form.hidden = false;
+      $("plan-card").hidden = false;
+      status.hidden = true;
+      renderPins();
+    } catch (error) {
+      status.textContent = "Could not load the venue map.";
+      setError((error && error.message ? error.message : "Unknown error") + " Try Refresh.");
+    } finally {
+      loading = false;
+    }
+  }
+
+  dhq = await window.DreaminExtensionSDK.initDreaminExtension();
+  const cfg = helpers.settings(dhq);
+  $("title").textContent = cfg.title;
+  $("intro").textContent = cfg.intro;
+  document.title = cfg.title;
+  if (!dhq.isMock) {
+    try {
+      const event = await dhq.api.getEvent();
+      $("event-line").textContent = [event.name, event.venue || event.city].filter(Boolean).join(" · ");
+    } catch {
+      $("event-line").textContent = "";
+    }
+  }
+
+  const categorySelect = $("category");
+  for (const category of helpers.CATEGORIES) {
+    const option = document.createElement("option");
+    option.value = category;
+    option.textContent = category;
+    categorySelect.append(option);
+  }
+  categorySelect.value = "Room";
+
+  $("plan").addEventListener("click", (event) => {
+    if (form.hidden) return;
+    const rect = $("plan").getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const x = Math.round(((event.clientX - rect.left) / rect.width) * 100);
+    const y = Math.round(((event.clientY - rect.top) / rect.height) * 100);
+    $("x").value = String(Math.max(0, Math.min(100, x)));
+    $("y").value = String(Math.max(0, Math.min(100, y)));
+    renderPlan();
+  });
+
+  for (const id of ["x", "y"]) {
+    $(id).addEventListener("input", () => {
+      if (editingId) renderPlan();
+    });
+  }
+
+  $("cancel").addEventListener("click", () => {
+    resetForm();
+    renderPins();
+  });
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    setError("");
+    const pin = helpers.normalize({
+      name: $("name").value,
+      category: categorySelect.value,
+      floor: $("floor").value,
+      x: $("x").value,
+      y: $("y").value,
+      note: $("note").value,
+    });
+    if (!pin) {
+      setError("A pin needs a name.");
+      $("name").focus();
+      return;
+    }
+    const wasEditing = editingId;
+    try {
+      await helpers.savePin(dhq, wasEditing || helpers.newId(), pin);
+      dhq.ui.toast(wasEditing ? "Pin updated" : "Pin added");
+      resetForm();
+      await load();
+    } catch (error) {
+      setError("Could not save that pin: " + (error && error.message ? error.message : "Unknown error"));
+    }
+  });
+
+  $("refresh").addEventListener("click", () => void load());
+  await load();
+})();
+</script>
+</body>
+</html>

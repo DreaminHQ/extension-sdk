@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Capture sponsor leads</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="stack">
+  <div class="header">
+    <div>
+      <h1 id="title">Capture sponsor leads</h1>
+      <p class="hint" id="intro">Record visitors who agreed to be contacted by this sponsor.</p>
+    </div>
+    <button type="button" class="btn" id="refresh">Refresh</button>
+  </div>
+
+  <p class="note" id="preview-note" hidden>Mock preview: changes stay in this tab session only.</p>
+  <p class="status" id="status" role="status">Loading sponsor booths…</p>
+  <div class="alert" id="error" role="alert" hidden></div>
+  <div class="success" id="success" role="status" hidden></div>
+
+  <div class="empty" id="no-sponsors" hidden>
+    No sponsor booths are accepting leads right now. Ask an organizer to list sponsors and enable lead capture in the Sponsor settings.
+  </div>
+
+  <form class="card" id="form" hidden>
+    <h2>New booth lead</h2>
+    <div class="form-grid">
+      <label class="field wide">
+        <span>Sponsor booth *</span>
+        <select id="sponsor" required></select>
+      </label>
+      <label class="field">
+        <span>Visitor name *</span>
+        <input type="text" id="name" required maxlength="120" autocomplete="off" placeholder="Example: Jordan Lee">
+      </label>
+      <label class="field">
+        <span>Email *</span>
+        <input type="email" id="email" required maxlength="200" autocomplete="off" placeholder="jordan@example.com">
+      </label>
+      <label class="field">
+        <span>Company</span>
+        <input type="text" id="company" maxlength="120" autocomplete="off" placeholder="Example: Northwind Labs">
+      </label>
+      <label class="field wide">
+        <span>Note (optional)</span>
+        <textarea id="note" maxlength="400" placeholder="What did they ask about?"></textarea>
+      </label>
+    </div>
+    <label class="consent">
+      <input type="checkbox" id="consent" required>
+      <span>The visitor agreed to share their name, email and company with this sponsor for follow-up.</span>
+    </label>
+    <div class="row">
+      <span class="note">Leads are stored for this event only and are visible to organizers and crew.</span>
+      <button type="submit" class="btn btn-primary" id="save">Save lead</button>
+    </div>
+  </form>
+
+  <section class="card" id="recent-card" hidden>
+    <div class="row">
+      <h2>Recent leads for this booth</h2>
+      <span class="chip" id="recent-count">0 leads</span>
+    </div>
+    <div class="lead-list" id="recent"></div>
+    <p class="note" id="recent-empty" hidden>No leads captured for this booth yet.</p>
+  </section>
+</div>
+
+<script src="../dreamin-extension-sdk.js"></script>
+<script src="shared.js"></script>
+<script>
+(async () => {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const helpers = window.SponsorLeads;
+  const status = $("status");
+  const errorBox = $("error");
+  const successBox = $("success");
+  const form = $("form");
+  const sponsorSelect = $("sponsor");
+  let dhq = null;
+  let sponsors = [];
+  let leads = [];
+  let loading = false;
+
+  function setError(message) {
+    errorBox.textContent = message;
+    errorBox.hidden = !message;
+  }
+
+  function setSuccess(message) {
+    successBox.textContent = message;
+    successBox.hidden = !message;
+  }
+
+  function selectedSponsor() {
+    return sponsors.find((sp) => sp.id === sponsorSelect.value) || null;
+  }
+
+  function renderRecent() {
+    const sponsor = selectedSponsor();
+    if (!sponsor) {
+      $("recent-card").hidden = true;
+      return;
+    }
+    $("recent-card").hidden = false;
+    const mine = leads.filter((lead) => lead.sponsorId === sponsor.id);
+    $("recent-count").textContent = mine.length === 1 ? "1 lead" : mine.length + " leads";
+    const list = $("recent");
+    list.replaceChildren();
+    $("recent-empty").hidden = mine.length > 0;
+    for (const lead of mine.slice(0, 5)) {
+      const row = document.createElement("div");
+      row.className = "lead";
+      const main = document.createElement("div");
+      main.className = "main";
+      const name = document.createElement("strong");
+      name.textContent = lead.name;
+      const meta = document.createElement("span");
+      meta.className = "lead-meta";
+      meta.textContent = [lead.email, lead.company, helpers.formatTime(lead.createdAt)].filter(Boolean).join(" · ");
+      main.append(name, meta);
+      if (lead.note) {
+        const note = document.createElement("span");
+        note.className = "lead-note";
+        note.textContent = lead.note;
+        main.append(note);
+      }
+      row.append(main);
+      list.append(row);
+    }
+    dhq.ui.resize();
+  }
+
+  async function load() {
+    if (loading) return;
+    loading = true;
+    setError("");
+    status.hidden = false;
+    status.textContent = "Loading sponsor booths…";
+    try {
+      sponsors = (await helpers.loadSponsors(dhq)).filter((sp) => sp.leadCaptureEnabled);
+      let usingExamples = false;
+      if (dhq.isMock && sponsors.length === 0) {
+        sponsors = helpers.SAMPLE_SPONSORS.slice();
+        usingExamples = true;
+      }
+      $("preview-note").hidden = !usingExamples;
+      const previous = sponsorSelect.value;
+      sponsorSelect.replaceChildren();
+      for (const sp of sponsors) {
+        const option = document.createElement("option");
+        option.value = sp.id;
+        option.textContent = sp.name + (sp.booth ? " · Booth " + sp.booth : "");
+        sponsorSelect.append(option);
+      }
+      if (previous && sponsors.some((sp) => sp.id === previous)) sponsorSelect.value = previous;
+
+      leads = await helpers.loadLeads(dhq);
+      if (dhq.isMock && leads.length === 0) {
+        leads = helpers.SAMPLE_LEADS.slice();
+      }
+      status.hidden = true;
+      const hasSponsors = sponsors.length > 0;
+      form.hidden = !hasSponsors;
+      $("no-sponsors").hidden = hasSponsors;
+      $("recent-card").hidden = !hasSponsors;
+      renderRecent();
+    } catch (error) {
+      status.textContent = "Could not load sponsor booths.";
+      setError((error && error.message ? error.message : "Unknown error") + " Try Refresh.");
+    } finally {
+      loading = false;
+    }
+  }
+
+  dhq = await window.DreaminExtensionSDK.initDreaminExtension();
+  const cfg = helpers.settings(dhq);
+  $("intro").textContent = cfg.intro;
+
+  sponsorSelect.addEventListener("change", () => {
+    setSuccess("");
+    renderRecent();
+  });
+
+  $("refresh").addEventListener("click", () => void load());
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    setError("");
+    setSuccess("");
+    const sponsor = selectedSponsor();
+    if (!sponsor) {
+      setError("Choose a sponsor booth first.");
+      return;
+    }
+    const name = $("name").value.trim();
+    const email = $("email").value.trim().toLowerCase();
+    if (!name) {
+      setError("Enter the visitor's name.");
+      $("name").focus();
+      return;
+    }
+    if (!helpers.EMAIL_RE.test(email)) {
+      setError("Enter a valid email address for the visitor.");
+      $("email").focus();
+      return;
+    }
+    if (!$("consent").checked) {
+      setError("Confirm the visitor agreed to share their details with this sponsor.");
+      $("consent").focus();
+      return;
+    }
+    const lead = helpers.normalizeLead({
+      sponsorId: sponsor.id,
+      sponsorName: sponsor.name,
+      sponsorBooth: sponsor.booth,
+      name,
+      email,
+      company: $("company").value,
+      note: $("note").value,
+      createdAt: new Date().toISOString(),
+    });
+    if (!lead) {
+      setError("Check the visitor details and try again.");
+      return;
+    }
+    $("save").disabled = true;
+    try {
+      await helpers.saveLead(dhq, helpers.newId(), lead);
+      $("name").value = "";
+      $("email").value = "";
+      $("company").value = "";
+      $("note").value = "";
+      $("consent").checked = false;
+      dhq.ui.toast("Lead saved");
+      setSuccess("Saved a lead for " + sponsor.name + ".");
+      await load();
+      $("name").focus();
+    } catch (error) {
+      setError("Could not save that lead: " + (error && error.message ? error.message : "Unknown error"));
+    } finally {
+      $("save").disabled = false;
+    }
+  });
+
+  await load();
+})();
+</script>
+</body>
+</html>

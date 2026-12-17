@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 2,
+  "id": "dreaminhq.venue-map",
+  "name": "Venue map",
+  "version": "1.0.0",
+  "description": "Pin rooms, entrances, food and sponsor booths on a simple venue plan for organizers, crew and attendees.",
+  "author": { "name": "DreaminHQ", "url": "https://github.com/mhamzas/DreaminEvent" },
+  "visibility": "public",
+  "category": "Logistics",
+  "entry": "index.html",
+  "repoUrl": "https://github.com/mhamzas/DreaminEvent/tree/main/packages/extension-sdk/examples/venue-map",
+  "slots": [
+    { "target": "portal.sidebar", "role": "organizer", "label": "Venue map", "icon": "globe", "path": "organizer.html" },
+    { "target": "attendee.more", "role": "attendee", "label": "Venue map", "icon": "globe", "path": "map.html" },
+    { "target": "crew.app", "role": "crew", "label": "Venue map", "icon": "globe", "path": "map.html" }
+  ],
+  "capabilities": ["core:event.read", "identity:self.read", "data:read", "data:write"],
+  "outboundHosts": [],
+  "settingsSchema": [
+    {
+      "key": "venueTitle",
+      "label": "Map title",
+      "type": "text",
+      "required": false,
+      "placeholder": "Venue map"
+    },
+    {
+      "key": "intro",
+      "label": "Short introduction",
+      "type": "textarea",
+      "required": false,
+      "placeholder": "Find rooms, entrances and sponsor booths on the floor plan."
+    }
+  ]
+}
