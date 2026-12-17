@@ -333,3 +333,67 @@ describe("token refresh", () => {
     dhq.destroy();
   });
 });
+
+describe("host-proxied capability gateway API", () => {
+  it("posts dreamin:api:* frames and unwraps the ok/data reply (arrays included)", async () => {
+    const fake = makeWindow(() => jsonResponse({}));
+    const token = createMockToken(defaultMockContext({ eventId: "evt_1" }));
+    const promise = initDreaminExtension({
+      window: fake.win,
+      timeoutMs: 5000,
+      autoRefresh: false,
+    });
+    fake.emit(initPayload(token));
+    const dhq = await promise;
+
+    const mePromise = dhq.api.getMe();
+    const meFrame = fake.posted.find((m) => m.type === "dreamin:api:getMe");
+    expect(typeof meFrame?.requestId).toBe("string");
+    fake.emit({
+      type: "dreamin:api:result",
+      requestId: meFrame?.requestId,
+      ok: true,
+      data: { actorId: "actor-1", role: "attendee", displayName: "Avery" },
+    });
+    await expect(mePromise).resolves.toEqual({ actorId: "actor-1", role: "attendee", displayName: "Avery" });
+
+    const speakersPromise = dhq.api.getSpeakers();
+    const speakersFrame = fake.posted.find((m) => m.type === "dreamin:api:getSpeakers");
+    fake.emit({
+      type: "dreamin:api:result",
+      requestId: speakersFrame?.requestId,
+      ok: true,
+      data: [{ id: "sp-1", name: "Avery Speaker" }],
+    });
+    await expect(speakersPromise).resolves.toEqual([{ id: "sp-1", name: "Avery Speaker" }]);
+    expect(fake.fetchCalls).toHaveLength(0);
+    dhq.destroy();
+  });
+
+  it("falls back to the /api/ext gateway URLs when the host does not answer", async () => {
+    const fake = makeWindow((url) => {
+      if (url.endsWith("/api/ext/speakers")) return jsonResponse([{ id: "sp-1", name: "Avery" }]);
+      if (url.endsWith("/api/ext/event")) return jsonResponse({ id: "evt_1", name: "Conf" });
+      if (url.endsWith("/api/ext/schedule")) return jsonResponse([{ id: "s-1", title: "Talk" }]);
+      return jsonResponse({ error: "not found" }, 404);
+    });
+    const token = createMockToken(defaultMockContext({ eventId: "evt_1" }));
+    const promise = initDreaminExtension({
+      window: fake.win,
+      timeoutMs: 10,
+      autoRefresh: false,
+      apiBaseUrl: "https://api.example",
+    });
+    fake.emit(initPayload(token));
+    const dhq = await promise;
+
+    await expect(dhq.api.getSpeakers()).resolves.toEqual([{ id: "sp-1", name: "Avery" }]);
+    await expect(dhq.api.getEvent()).resolves.toEqual({ id: "evt_1", name: "Conf" });
+    await expect(dhq.api.getSchedule()).resolves.toEqual([{ id: "s-1", title: "Talk" }]);
+    const urls = fake.fetchCalls.map((c) => c.url);
+    expect(urls.some((u) => u.endsWith("/api/ext/speakers"))).toBe(true);
+    expect(urls.some((u) => u.endsWith("/api/ext/event"))).toBe(true);
+    expect(urls.some((u) => u.endsWith("/api/ext/schedule"))).toBe(true);
+    dhq.destroy();
+  });
+});

@@ -73,9 +73,21 @@ export interface DreaminScheduleItem {
   [key: string]: unknown;
 }
 
-/** Current attendee returned by `dhq.api.getMe()`. */
+/** Speaker returned by `dhq.api.getSpeakers()`. */
+export interface DreaminSpeaker {
+  id: string;
+  name: string;
+  bio?: string | null;
+  photoUrl?: string | null;
+  company?: string | null;
+  title?: string | null;
+  [key: string]: unknown;
+}
+
+/** Current attendee returned by `dhq.api.getMe()`. Pairwise actor id, never raw PII. */
 export interface DreaminMe {
-  personId?: string | null;
+  actorId?: string | null;
+  role?: string | null;
   displayName?: string | null;
   [key: string]: unknown;
 }
@@ -92,6 +104,7 @@ export interface DreaminKv {
 export interface DreaminApi {
   getEvent(): Promise<DreaminEvent>;
   getSchedule(): Promise<DreaminScheduleItem[]>;
+  getSpeakers(): Promise<DreaminSpeaker[]>;
   getMe(): Promise<DreaminMe>;
   awardPoints(reason: string, points: number): Promise<unknown>;
 }

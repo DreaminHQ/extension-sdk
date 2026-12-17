@@ -625,6 +625,10 @@ class ExtensionSession {
         session.assertFresh();
         return session.callApi("dreamin:api:getSchedule", () => session.http!.getSchedule()) as Promise<never>;
       },
+      async getSpeakers() {
+        session.assertFresh();
+        return session.callApi("dreamin:api:getSpeakers", () => session.http!.getSpeakers()) as Promise<never>;
+      },
       async getMe() {
         session.assertFresh();
         return session.callApi("dreamin:api:getMe", () => session.http!.getMe()) as Promise<never>;
@@ -680,7 +684,13 @@ class ExtensionSession {
     payload: Record<string, unknown> = {},
   ): Promise<unknown> {
     try {
-      return await this.requestHost<unknown>(type, payload);
+      const reply = await this.requestHost<unknown>(type, payload);
+      // Host-proxied gateway replies are `{ ok: true, data: <result> }`.
+      if (reply && typeof reply === "object" && !Array.isArray(reply)) {
+        const record = reply as Record<string, unknown>;
+        if (record.ok === true && "data" in record) return record.data;
+      }
+      return reply;
     } catch (error) {
       if (error instanceof DreaminHostError && error.code === "unsupported") throw error;
       if (this.http && this.fetchFn) return httpCall();

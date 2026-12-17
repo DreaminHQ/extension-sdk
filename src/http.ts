@@ -152,7 +152,7 @@ export class GatewayHttpClient {
   public async getEvent(): Promise<unknown> {
     return requestJson(
       this.fetchFn,
-      this.url(`/api/events/${encodeURIComponent(this.opts.getEventId())}`),
+      this.url(`/api/ext/event`),
       { method: "GET" },
       this.opts.getToken(),
     );
@@ -161,7 +161,16 @@ export class GatewayHttpClient {
   public async getSchedule(): Promise<unknown> {
     return requestJson(
       this.fetchFn,
-      this.url(`/api/events/${encodeURIComponent(this.opts.getEventId())}/schedule`),
+      this.url(`/api/ext/schedule`),
+      { method: "GET" },
+      this.opts.getToken(),
+    );
+  }
+
+  public async getSpeakers(): Promise<unknown> {
+    return requestJson(
+      this.fetchFn,
+      this.url(`/api/ext/speakers`),
       { method: "GET" },
       this.opts.getToken(),
     );
