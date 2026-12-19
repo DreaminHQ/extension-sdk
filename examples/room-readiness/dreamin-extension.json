@@ -4,11 +4,11 @@
   "name": "Room readiness",
   "version": "1.0.0",
   "description": "Track AV, signage and room setup checks for each session room before doors open.",
-  "author": { "name": "DreaminHQ", "url": "https://github.com/mhamzas/dreamin-extension-sdk" },
+  "author": { "name": "DreaminHQ", "url": "https://github.com/DreaminHQ/extension-sdk" },
   "visibility": "public",
   "category": "Logistics",
   "entryUrl": "https://www.dreaminhq.com/extensions/room-readiness/",
-  "repoUrl": "https://github.com/mhamzas/dreamin-extension-sdk/tree/main/examples/room-readiness",
+  "repoUrl": "https://github.com/DreaminHQ/extension-sdk/tree/main/examples/room-readiness",
   "slots": [
     { "target": "portal.sidebar", "label": "Room readiness", "icon": "spark", "path": "organizer.html" },
     { "target": "portal.overview.card", "label": "Room readiness", "icon": "spark", "path": "card.html" }

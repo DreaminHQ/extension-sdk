@@ -4,7 +4,7 @@
   "name": "Salesforce registration widget",
   "version": "1.0.0",
   "description": "Example: site visitors see event facts and can check their registration is confirmed while the organizer backend receives signed registration webhooks. Backend webhook plus scoped API reads.",
-  "author": { "name": "DreaminHQ examples", "url": "https://github.com/mhamzas/dreamin-extension-sdk" },
+  "author": { "name": "DreaminHQ examples", "url": "https://github.com/DreaminHQ/extension-sdk" },
   "visibility": "private",
   "category": "Integrations",
   "entryUrl": "https://example-sf-widget.pages.dev/index.html",

@@ -4,11 +4,11 @@
   "name": "Host city guide",
   "version": "1.0.0",
   "description": "Curate local coffee, food, transit and accessibility notes for attendees in the event app.",
-  "author": { "name": "DreaminHQ", "url": "https://github.com/mhamzas/dreamin-extension-sdk" },
+  "author": { "name": "DreaminHQ", "url": "https://github.com/DreaminHQ/extension-sdk" },
   "visibility": "public",
   "category": "Networking",
   "entryUrl": "https://www.dreaminhq.com/extensions/host-city-guide/",
-  "repoUrl": "https://github.com/mhamzas/dreamin-extension-sdk/tree/main/examples/host-city-guide",
+  "repoUrl": "https://github.com/DreaminHQ/extension-sdk/tree/main/examples/host-city-guide",
   "slots": [
     { "target": "portal.sidebar", "label": "Host city guide", "icon": "globe", "path": "organizer.html" },
     { "target": "attendee.more", "label": "City guide", "icon": "globe", "path": "guide.html" }

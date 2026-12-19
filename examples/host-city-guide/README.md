@@ -47,4 +47,4 @@ the sidebar, and attendees will see the **City guide** tile in the More tab.
 
 ## Source on GitHub
 
-<https://github.com/mhamzas/dreamin-extension-sdk/tree/main/examples/host-city-guide>
+<https://github.com/DreaminHQ/extension-sdk/tree/main/examples/host-city-guide>

@@ -48,4 +48,4 @@ summary on Event Overview.
 
 ## Source on GitHub
 
-<https://github.com/mhamzas/dreamin-extension-sdk/tree/main/examples/room-readiness>
+<https://github.com/DreaminHQ/extension-sdk/tree/main/examples/room-readiness>

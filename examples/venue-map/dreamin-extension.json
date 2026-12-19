@@ -4,11 +4,11 @@
   "name": "Venue map",
   "version": "1.0.0",
   "description": "Pin rooms, entrances, food and sponsor booths on a simple venue plan for organizers, crew and attendees.",
-  "author": { "name": "DreaminHQ", "url": "https://github.com/mhamzas/dreamin-extension-sdk" },
+  "author": { "name": "DreaminHQ", "url": "https://github.com/DreaminHQ/extension-sdk" },
   "visibility": "public",
   "category": "Logistics",
   "entry": "index.html",
-  "repoUrl": "https://github.com/mhamzas/dreamin-extension-sdk/tree/main/examples/venue-map",
+  "repoUrl": "https://github.com/DreaminHQ/extension-sdk/tree/main/examples/venue-map",
   "slots": [
     { "target": "portal.sidebar", "role": "organizer", "label": "Venue map", "icon": "globe", "path": "organizer.html" },
     { "target": "attendee.more", "role": "attendee", "label": "Venue map", "icon": "globe", "path": "map.html" },

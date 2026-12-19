@@ -4,7 +4,7 @@
   "name": "Swag size picker",
   "version": "1.0.0",
   "description": "Example: attendees pick a t-shirt size, organizers see the running count per size. Attendee and organizer slots, KV backed.",
-  "author": { "name": "DreaminHQ examples", "url": "https://github.com/mhamzas/dreamin-extension-sdk" },
+  "author": { "name": "DreaminHQ examples", "url": "https://github.com/DreaminHQ/extension-sdk" },
   "visibility": "private",
   "category": "Logistics",
   "entryUrl": "https://example-swag.pages.dev/index.html",

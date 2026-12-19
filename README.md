@@ -14,7 +14,7 @@ Zero runtime dependencies. TypeScript + ESM, plus a single-file bundle
 From this repository:
 
 ```sh
-git clone https://github.com/mhamzas/dreamin-extension-sdk.git
+git clone https://github.com/DreaminHQ/extension-sdk.git
 cd dreamin-extension-sdk
 pnpm install
 pnpm build
