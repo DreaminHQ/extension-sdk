@@ -32,7 +32,7 @@ From the repository root:
 
 ```bash
 pnpm extensions:prepare
-# Then serve packages/extension-sdk/examples over a local static server
+# Then serve the examples/ directory over a local static server
 # and open host-city-guide/organizer.html?dreamin_mock=1
 # or host-city-guide/guide.html?dreamin_mock=1
 ```
@@ -47,4 +47,4 @@ the sidebar, and attendees will see the **City guide** tile in the More tab.
 
 ## Source on GitHub
 
-<https://github.com/mhamzas/DreaminEvent/tree/main/packages/extension-sdk/examples/host-city-guide>
+<https://github.com/mhamzas/dreamin-extension-sdk/tree/main/examples/host-city-guide>

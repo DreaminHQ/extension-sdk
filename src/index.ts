@@ -15,7 +15,7 @@
  * Usage (single-file bundle, vibe coding):
  *
  * ```html
- * <script src="https://cdn.example.com/@dreamin/extension-sdk@0.1.0/dreamin-extension-sdk.js"></script>
+ * <script src="https://cdn.dreaminhq.com/sdk/dreamin-extension-sdk.js"></script>
  * <script>
  *   const dhq = await window.DreaminExtensionSDK.initDreaminExtension();
  * </script>

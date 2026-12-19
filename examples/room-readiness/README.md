@@ -32,7 +32,7 @@ From the repository root:
 
 ```bash
 pnpm extensions:prepare
-# Then serve packages/extension-sdk/examples over a local static server
+# Then serve the examples/ directory over a local static server
 # and open room-readiness/organizer.html?dreamin_mock=1
 # or room-readiness/card.html?dreamin_mock=1
 ```
@@ -48,4 +48,4 @@ summary on Event Overview.
 
 ## Source on GitHub
 
-<https://github.com/mhamzas/DreaminEvent/tree/main/packages/extension-sdk/examples/room-readiness>
+<https://github.com/mhamzas/dreamin-extension-sdk/tree/main/examples/room-readiness>

@@ -11,18 +11,26 @@ Zero runtime dependencies. TypeScript + ESM, plus a single-file bundle
 
 ## Install
 
+From this repository:
+
 ```sh
-pnpm add @dreamin/extension-sdk
+git clone https://github.com/mhamzas/dreamin-extension-sdk.git
+cd dreamin-extension-sdk
+pnpm install
+pnpm build
 ```
 
-or, with no build step at all:
+Or with no build step at all, load the hosted single-file bundle:
 
 ```html
-<script src="https://cdn.example.com/@dreamin/extension-sdk@0.1.0/dreamin-extension-sdk.js"></script>
+<script src="https://cdn.dreaminhq.com/sdk/dreamin-extension-sdk.js"></script>
 <script>
   const dhq = await window.DreaminExtensionSDK.initDreaminExtension();
 </script>
 ```
+
+The `examples/` folder carries complete reference extensions you can copy and
+serve locally with `?dreamin_mock=1`.
 
 ## Usage
 
@@ -104,7 +112,12 @@ const dhq = await initDreaminExtension({
 ## Development
 
 ```sh
-pnpm --filter @dreamin/extension-sdk build      # ESM dist/index.js + single-file bundle dist/dreamin-extension-sdk.js + .d.ts
-pnpm --filter @dreamin/extension-sdk test       # vitest: handshake, KV, token refresh, mock mode
-pnpm --filter @dreamin/extension-sdk typecheck
+pnpm build      # ESM dist/index.js + single-file bundle dist/dreamin-extension-sdk.js + .d.ts
+pnpm test       # vitest: handshake, KV, token refresh, mock mode
+pnpm typecheck
 ```
+
+To preview a reference extension locally, build the bundle, serve this
+repository over a static server, and open
+`examples/room-readiness/organizer.html?dreamin_mock=1`. Mock mode uses an
+in-memory KV store, so state resets when the tab closes.

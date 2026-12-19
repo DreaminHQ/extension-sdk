@@ -4,7 +4,7 @@
   "name": "Carpool & Ride Share",
   "version": "1.0.0",
   "description": "Example: attendees post rides to the venue and request seats. Attendee slot plus an organizer board, data in the scoped KV store, no backend.",
-  "author": { "name": "DreaminHQ examples", "url": "https://github.com/dreaminhq/dreaminevent" },
+  "author": { "name": "DreaminHQ examples", "url": "https://github.com/mhamzas/dreamin-extension-sdk" },
   "visibility": "private",
   "category": "Networking",
   "entryUrl": "https://example-carpool.pages.dev/index.html",

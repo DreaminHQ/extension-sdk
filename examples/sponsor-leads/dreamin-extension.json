@@ -4,11 +4,11 @@
   "name": "Sponsor lead capture",
   "version": "1.0.0",
   "description": "Capture booth leads from the crew app and review or export them from the organizer portal.",
-  "author": { "name": "DreaminHQ", "url": "https://github.com/mhamzas/DreaminEvent" },
+  "author": { "name": "DreaminHQ", "url": "https://github.com/mhamzas/dreamin-extension-sdk" },
   "visibility": "public",
   "category": "Sponsors",
   "entry": "index.html",
-  "repoUrl": "https://github.com/mhamzas/DreaminEvent/tree/main/packages/extension-sdk/examples/sponsor-leads",
+  "repoUrl": "https://github.com/mhamzas/dreamin-extension-sdk/tree/main/examples/sponsor-leads",
   "slots": [
     { "target": "portal.sidebar", "role": "organizer", "label": "Sponsor leads", "icon": "gift", "path": "organizer.html" },
     { "target": "crew.app", "role": "crew", "label": "Capture leads", "icon": "gift", "path": "capture.html" }
